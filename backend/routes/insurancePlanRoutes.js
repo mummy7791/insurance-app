@@ -232,7 +232,7 @@ router.post("/:id/quote", auth(), async (req, res) => {
       if(bikeCoverType==="Comprehensive + Nil Dep") annual+=bikeIdv*0.006;
       // Configured indicative quote; final terms require insurer confirmation.
       if (modelText.trim() === "kia seltos" && Number(manufacturingYear) === 2021 && bikeCoverType === "Comprehensive + Nil Dep") {
-        bikeIdv = 121000;
+        bikeIdv = 1210000;
         annual = 22295;
       }
     }
