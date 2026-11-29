@@ -60,7 +60,8 @@ router.post("/advisor/verify-otp", auth(["admin"]), async(req,res)=>{try{
 
 router.post("/advisor/direct", auth(["admin"]), async (req, res) => {
   try {
-    const { name, email, phone, advisorCode, address, password } = req.body || {};
+    const { name, email, phone, advisorCode, address, password, status = "active", profilePhoto = "" } = req.body || {};
+    if (!allowedStatus.includes(status) || typeof profilePhoto !== "string" || (profilePhoto && (profilePhoto.length > 200000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(profilePhoto)))) return res.status(400).json({ message: "Invalid status or photo" });
     const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
     const cleanPhone = normalizeIndianMobile(phone);
     if (typeof name !== "string" || !name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !/^[6-9]\d{9}$/.test(cleanPhone) || typeof advisorCode !== "string" || !advisorCode.trim()) {
@@ -75,13 +76,13 @@ router.post("/advisor/direct", auth(["admin"]), async (req, res) => {
     const user = await User.create({
       name: name.trim(), email: cleanEmail, phone: cleanPhone,
       advisorCode: advisorCode.trim(), address: typeof address === "string" ? address.trim() : "",
-      password: await bcrypt.hash(password, 10), role: "advisor", status: "active",
+      password: await bcrypt.hash(password, 10), role: "advisor", status, profilePhoto,
       advisorLoginMethod: "password", isEmailVerified: false,
       permissions: ["plans", "commission", "profile"],
     });
     await createAuditLog({ req, action: "CREATE", module: "USER_MANAGEMENT",
       description: "Created password-only advisor account; phone unverified", targetUserId: user._id });
-    return res.status(201).json({ _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, advisorLoginMethod: user.advisorLoginMethod });
+    return res.status(201).json({ _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, status: user.status, profilePhoto: user.profilePhoto, advisorCode: user.advisorCode, address: user.address, createdAt: user.createdAt, advisorLoginMethod: user.advisorLoginMethod });
   } catch (error) {
     if (error?.code === 11000) return res.status(409).json({ message: "Account already exists" });
     console.error("Direct advisor creation failed:", error);
@@ -176,7 +177,7 @@ router.post("/", auth(["admin"]), async (req, res) => {
 router.get("/", auth(["admin"]), async (req, res) => {
   try {
     const users = await User.find()
-      .select("-password -refreshToken")
+      .select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil")
       .sort({ createdAt: -1 });
 
     res.json(users);
@@ -198,7 +199,7 @@ router.put("/:id/role", auth(["admin"]), async (req, res) => {
       req.params.id,
       { role },
       { new: true }
-    ).select("-password -refreshToken");
+    ).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -225,7 +226,7 @@ router.put("/:id/profile-photo", auth(["admin"]), async (req, res) => {
     if (typeof profilePhoto !== "string" || (profilePhoto && (profilePhoto.length > 200000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(profilePhoto)))) {
       return res.status(400).json({ message: "Invalid photo. Use JPG, PNG or WebP under 150 KB." });
     }
-    const user = await User.findOneAndUpdate({ _id: req.params.id, role: "advisor" }, { profilePhoto }, { new: true }).select("-password -refreshToken");
+    const user = await User.findOneAndUpdate({ _id: req.params.id, role: "advisor" }, { profilePhoto }, { new: true }).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
     if (!user) return res.status(404).json({ message: "Advisor not found" });
     await createAuditLog({ req, action: "UPDATE", module: "USER_MANAGEMENT", description: `Updated profile photo for advisor ${user.email}`, targetUserId: user._id });
     res.json(user);
@@ -247,7 +248,7 @@ router.put("/:id/status", auth(["admin"]), async (req, res) => {
       req.params.id,
       { status },
       { new: true }
-    ).select("-password -refreshToken");
+    ).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
