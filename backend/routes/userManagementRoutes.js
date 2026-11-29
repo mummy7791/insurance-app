@@ -58,6 +58,37 @@ router.post("/advisor/verify-otp", auth(["admin"]), async(req,res)=>{try{
  pending.verifiedAt=new Date(); pending.otp="VERIFIED"; await pending.save(); res.json({message:"Mobile number verified. You can create the advisor now.",verificationId:pending._id});
  }catch(error){console.error("Advisor OTP verify error:",error);res.status(500).json({message:"OTP verification failed"});}});
 
+router.post("/advisor/direct", auth(["admin"]), async (req, res) => {
+  try {
+    const { name, email, phone, advisorCode, address, password } = req.body || {};
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const cleanPhone = normalizeIndianMobile(phone);
+    if (typeof name !== "string" || !name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !/^[6-9]\d{9}$/.test(cleanPhone) || typeof advisorCode !== "string" || !advisorCode.trim()) {
+      return res.status(400).json({ message: "Valid name, email, phone and advisor code required" });
+    }
+    if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password, "utf8") > 72 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return res.status(400).json({ message: "Invalid password" });
+    }
+    if (await User.exists({ $or: [{ email: cleanEmail }, { phone: cleanPhone }, { advisorCode: advisorCode.trim() }] })) {
+      return res.status(409).json({ message: "Email, phone or advisor code already in use" });
+    }
+    const user = await User.create({
+      name: name.trim(), email: cleanEmail, phone: cleanPhone,
+      advisorCode: advisorCode.trim(), address: typeof address === "string" ? address.trim() : "",
+      password: await bcrypt.hash(password, 10), role: "advisor", status: "active",
+      advisorLoginMethod: "password", isEmailVerified: false,
+      permissions: ["plans", "commission", "profile"],
+    });
+    await createAuditLog({ req, action: "CREATE", module: "USER_MANAGEMENT",
+      description: "Created password-only advisor account; phone unverified", targetUserId: user._id });
+    return res.status(201).json({ _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, advisorLoginMethod: user.advisorLoginMethod });
+  } catch (error) {
+    if (error?.code === 11000) return res.status(409).json({ message: "Account already exists" });
+    console.error("Direct advisor creation failed:", error);
+    return res.status(500).json({ message: "Advisor creation failed" });
+  }
+});
+
 router.post("/", auth(["admin"]), async (req, res) => {
   try {
     const { name, email, role, status, phone, advisorCode, address, password, verificationId, profilePhoto } = req.body;
