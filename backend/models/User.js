@@ -21,6 +21,7 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    advisorLoginMethod: { type: String, enum: ["otp", "password"], default: "otp" },
     advisorCode: { type: String, default: "", index: true },
     profilePhoto: { type: String, default: "" },
     address: { type: String, default: "" },
