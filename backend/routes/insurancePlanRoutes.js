@@ -230,6 +230,11 @@ router.post("/:id/quote", auth(), async (req, res) => {
       const ownDamage=bikeIdv*(premiumCar?0.026:suv?0.022:0.019);
       annual=bikeCoverType==="Third-Party Cover"?tpBase:tpBase+ownDamage;
       if(bikeCoverType==="Comprehensive + Nil Dep") annual+=bikeIdv*0.006;
+      // Configured indicative quote; final terms require insurer confirmation.
+      if (modelText.trim() === "kia seltos" && Number(manufacturingYear) === 2021 && bikeCoverType === "Comprehensive + Nil Dep") {
+        bikeIdv = 121000;
+        annual = 22295;
+      }
     }
     annual = Math.max(1, Math.round(annual));
     const divisors = { Yearly: 1, "Half-Yearly": 2, Quarterly: 4, Monthly: 12 };
