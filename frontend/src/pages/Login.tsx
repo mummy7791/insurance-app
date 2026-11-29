@@ -49,14 +49,14 @@ export default function Login() {
           <span className="auth-badge">YOUR PROTECTION HUB</span>
           <h1>Insurance in your pocket.</h1>
           <p>Access policies, premium reminders, claims, KYC documents and protection plans with one secure account.</p>
-          <div className="auth-stat-strip"><div><strong>24×7</strong><span>Policy access</span></div><div><strong>100%</strong><span>Digital journey</span></div><div><strong>Secure</strong><span>OTP verification</span></div></div>
+          <div className="auth-stat-strip"><div><strong>24×7</strong><span>Policy access</span></div><div><strong>100%</strong><span>Digital journey</span></div><div><strong>Secure</strong><span>Password protection</span></div></div>
         </section>
 
         <section className="auth-card modern-auth-card">
           <div className="brand-mark brand-mark-logo"><img src="/securelife-logo.jpg" alt="SecureLife Insurance" /></div>
           <h1 className="auth-title">SecureLife</h1>
           <p className="auth-kicker">Welcome back, policyholder</p>
-          <div className="login-method-note">Use your password, or choose mobile OTP below.</div>
+          <div className="login-method-note">Sign in with your email address and password.</div>
 
           {error && <div className="auth-error">{error}</div>}
 
@@ -70,8 +70,6 @@ export default function Login() {
 
           <button className="auth-btn" onClick={() => void login()} disabled={loading}>{loading ? "Signing in securely..." : "Sign in with password"}</button>
 
-              <div className="auth-divider"><span>or</span></div>
-          <button className="auth-outline-btn" onClick={() => navigate("/customer-otp-login", { state: { mode: "login" } })}>Login with mobile OTP</button>
 
           <p className="auth-link">New to SecureLife? <Link to="/register">Create account</Link></p>
           <p className="auth-link small"><Link to="/advisor-login">Advisor Login</Link> <span aria-hidden="true"> · </span> <Link to="/admin-login">Staff / Admin Login</Link></p>

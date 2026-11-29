@@ -216,10 +216,13 @@ router.post("/register", authRateLimit, async (req, res) => {
       return res.status(400).json({ message: "Valid email is required" });
     }
 
+    if (!isStrongPassword(password)) return res.status(400).json({ message: "Password must be at least 8 characters and include a letter and number" });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return res.status(400).json({ message: "Valid email is required" });
+
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
-      return res.status(201).json({
-        message: "If this email is eligible for registration, verification instructions will be sent.",
+      return res.status(409).json({
+        message: "Unable to register with this email. Sign in or use another email.",
       });
     }
 
@@ -249,7 +252,7 @@ router.post("/register", authRateLimit, async (req, res) => {
     });
 
     res.status(201).json({
-      message: "Customer registered. Verify your mobile number with Firebase OTP.",
+      message: "Customer account created. Sign in with your email and password.",
       phone: user.phone,
     });
   } catch (error) {
@@ -258,8 +261,8 @@ router.post("/register", authRateLimit, async (req, res) => {
       typeof error === "object" &&
       error.code === 11000
     ) {
-      return res.status(201).json({
-        message: "If this email is eligible for registration, verification instructions will be sent.",
+      return res.status(409).json({
+        message: "Unable to register with this email. Sign in or use another email.",
       });
     }
 
@@ -293,7 +296,7 @@ router.post("/firebase-phone-login", authRateLimit, async (req, res) => {
       return res.status(401).json({ message: "Firebase mobile verification failed" });
     }
 
-    const user = await User.findOne({ phone, role: { $in: ["customer", "advisor"] } });
+    const user = await User.findOne({ phone, role: "advisor" });
     if (!user || (user.status && user.status !== "active")) {
       return res.status(401).json({ message: "No active SecureLife account found for this mobile number" });
     }
@@ -326,7 +329,7 @@ router.post("/send-login-otp", authRateLimit, async (req, res) => {
       return res.status(400).json({ message: "Enter a valid 10-digit Indian mobile number" });
     }
 
-    const user = await User.findOne({ phone, role: { $in: ["customer", "advisor"] } });
+    const user = await User.findOne({ phone, role: "advisor" });
     if (!user || (user.status && user.status !== "active")) {
       return res.json({ message: "If an eligible account exists, an OTP will be sent." });
     }
@@ -360,7 +363,7 @@ const verifyMobileOtp = async (req, res) => {
       return res.status(400).json({ message: "Invalid mobile number or OTP" });
     }
 
-    const user = await User.findOne({ phone, role: { $in: ["customer", "advisor"] } });
+    const user = await User.findOne({ phone, role: "advisor" });
     if (!user || (user.status && user.status !== "active")) {
       return res.status(401).json({ message: "Invalid mobile number or OTP" });
     }
@@ -437,7 +440,7 @@ router.post("/login", authRateLimit, async (req, res) => {
       return res.status(403).json({ message: "Please use Admin Login" });
     }
 
-    if (!user.isEmailVerified) {
+    if (user.role !== "customer" && !user.isEmailVerified) {
       return res.status(403).json({ message: "Please verify your mobile number with OTP before logging in" });
     }
 
