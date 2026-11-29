@@ -40,14 +40,12 @@ export default function Register() {
 
     try {
       setLoading(true);
-      const res = await api.post<AuthResponse>("/auth/register", {
+      await api.post<AuthResponse>("/auth/register", {
         name, email, phone, password: form.password,
       });
-      sessionStorage.setItem("pendingVerificationPhone", res.data.phone || phone);
+      sessionStorage.removeItem("pendingVerificationPhone");
       sessionStorage.removeItem("pendingVerificationEmail");
-      navigate("/customer-otp-login", {
-        state: { phone: res.data.phone || phone, mode: "verify" },
-      });
+      navigate("/login", { replace: true });
     } catch (error: unknown) {
       setError(errorMessage(error));
     } finally {
@@ -62,7 +60,7 @@ export default function Register() {
           <span className="auth-badge">SECURE • SIMPLE • DIGITAL</span>
           <h1>Protect what matters most.</h1>
           <p>Create your policyholder account to manage cover, premiums, claims and documents from one secure place.</p>
-          <div className="auth-trust-row"><span>✓ Mobile OTP verified access</span><span>✓ Secure policy dashboard</span><span>✓ Digital claims support</span></div>
+          <div className="auth-trust-row"><span>✓ Password protected access</span><span>✓ Secure policy dashboard</span><span>✓ Digital claims support</span></div>
         </section>
 
         <section className="auth-card modern-auth-card">
@@ -83,11 +81,11 @@ export default function Register() {
             <input className="auth-input" type="password" autoComplete="new-password" placeholder="Minimum 8 characters" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
 
             <button type="button" className="auth-btn" onClick={() => void register()} disabled={loading}>
-              {loading ? "Creating secure account..." : "Create account & verify mobile"}
+              {loading ? "Creating secure account..." : "Create account"}
             </button>
           </div>
 
-          <p className="auth-note">We will send a 6-digit verification code to your mobile number.</p>
+          <p className="auth-note">Sign in with your email and password after creating your account.</p>
           <p className="auth-link">Already registered? <Link to="/login">Sign in</Link></p>
           <p className="auth-link small"><Link to="/admin-login">Staff / Admin login</Link></p>
         </section>
