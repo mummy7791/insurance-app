@@ -270,8 +270,12 @@ mongoose
         console.error("Premium reminder job failed:", error.message);
       }
     };
-    await runReminderJob();
-    setInterval(runReminderJob, 60 * 60 * 1000);
+    if (process.env.DISABLE_PREMIUM_REMINDERS === "true") {
+      console.log("Premium reminders disabled by configuration");
+    } else {
+      await runReminderJob();
+      setInterval(runReminderJob, 60 * 60 * 1000);
+    }
 
     server.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
