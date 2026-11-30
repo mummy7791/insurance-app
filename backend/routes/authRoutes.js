@@ -296,7 +296,7 @@ router.post("/firebase-phone-login", authRateLimit, async (req, res) => {
       return res.status(401).json({ message: "Firebase mobile verification failed" });
     }
 
-    const user = await User.findOne({ phone, role: "advisor" });
+    const user = await User.findOne({ phone, role: "advisor", advisorLoginMethod: { $ne: "password" } });
     if (!user || (user.status && user.status !== "active")) {
       return res.status(401).json({ message: "No active SecureLife account found for this mobile number" });
     }
@@ -329,7 +329,7 @@ router.post("/send-login-otp", authRateLimit, async (req, res) => {
       return res.status(400).json({ message: "Enter a valid 10-digit Indian mobile number" });
     }
 
-    const user = await User.findOne({ phone, role: "advisor" });
+    const user = await User.findOne({ phone, role: "advisor", advisorLoginMethod: { $ne: "password" } });
     if (!user || (user.status && user.status !== "active")) {
       return res.json({ message: "If an eligible account exists, an OTP will be sent." });
     }
@@ -363,7 +363,7 @@ const verifyMobileOtp = async (req, res) => {
       return res.status(400).json({ message: "Invalid mobile number or OTP" });
     }
 
-    const user = await User.findOne({ phone, role: "advisor" });
+    const user = await User.findOne({ phone, role: "advisor", advisorLoginMethod: { $ne: "password" } });
     if (!user || (user.status && user.status !== "active")) {
       return res.status(401).json({ message: "Invalid mobile number or OTP" });
     }
@@ -440,7 +440,7 @@ router.post("/login", authRateLimit, async (req, res) => {
       return res.status(403).json({ message: "Please use Admin Login" });
     }
 
-    if (user.role !== "customer" && !user.isEmailVerified) {
+    if (user.role !== "customer" && !(user.role === "advisor" && user.advisorLoginMethod === "password") && !user.isEmailVerified) {
       return res.status(403).json({ message: "Please verify your mobile number with OTP before logging in" });
     }
 
