@@ -54,7 +54,7 @@ router.post("/advisor/verify-otp", auth(["admin"]), async(req,res)=>{try{
  const {verificationId,otp}=req.body; const pending=await PendingAdvisor.findById(verificationId);
  if(!pending||pending.expiresAt<new Date()) return res.status(400).json({message:"Verification session expired"});
  if(pending.otpExpires<new Date()) return res.status(400).json({message:"OTP expired. Send a new OTP"});
- if(pending.otp!==String(otp||"").trim()){pending.otpAttempts=(pending.otpAttempts||0)+1;await pending.save();if(pending.otpAttempts>=5){await PendingAdvisor.findByIdAndDelete(pending._id);return res.status(429).json({message:"Too many invalid attempts. Send OTP again"});}return res.status(400).json({message:"Invalid OTP"});}
+ if(!/^\d{6}$/.test(String(otp||"").trim()) || pending.otp!==String(otp||"").trim()){pending.otpAttempts=(pending.otpAttempts||0)+1;await pending.save();if(pending.otpAttempts>=5){await PendingAdvisor.findByIdAndDelete(pending._id);return res.status(429).json({message:"Too many invalid attempts. Send OTP again"});}return res.status(400).json({message:"Invalid OTP"});}
  pending.verifiedAt=new Date(); pending.otp="VERIFIED"; await pending.save(); res.json({message:"Mobile number verified. You can create the advisor now.",verificationId:pending._id});
  }catch(error){console.error("Advisor OTP verify error:",error);res.status(500).json({message:"OTP verification failed"});}});
 
@@ -121,11 +121,14 @@ router.post("/", auth(["admin"]), async (req, res) => {
       });
     }
 
-    let hashedPassword = password ? await bcrypt.hash(String(password), 10) : await bcrypt.hash("ChangeMe123", 10);
+    if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password, "utf8") > 72 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return res.status(400).json({ message: "Password must contain a letter and number, be at least 8 characters and at most 72 bytes" });
+    }
+    let hashedPassword = await bcrypt.hash(password, 10);
 
     if (role === "advisor") {
       const pending = verificationId ? await PendingAdvisor.findById(verificationId) : null;
-      if (!pending || !pending.verifiedAt || pending.email !== cleanEmail || pending.phone !== normalizeIndianMobile(phone)) return res.status(403).json({ message: "Verify advisor mobile number OTP before creating account" });
+      if (!pending || !pending.verifiedAt || pending.expiresAt <= new Date() || pending.email !== cleanEmail || pending.phone !== normalizeIndianMobile(phone)) return res.status(403).json({ message: "Verify advisor mobile number OTP before creating account" });
       hashedPassword = pending.password;
     }
 
@@ -174,7 +177,7 @@ router.post("/", auth(["admin"]), async (req, res) => {
 router.get("/", auth(["admin"]), async (req, res) => {
   try {
     const users = await User.find()
-      .select("-password -refreshToken")
+      .select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil")
       .sort({ createdAt: -1 });
 
     res.json(users);
@@ -196,7 +199,7 @@ router.put("/:id/role", auth(["admin"]), async (req, res) => {
       req.params.id,
       { role },
       { new: true }
-    ).select("-password -refreshToken");
+    ).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -223,7 +226,7 @@ router.put("/:id/profile-photo", auth(["admin"]), async (req, res) => {
     if (typeof profilePhoto !== "string" || (profilePhoto && (profilePhoto.length > 200000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(profilePhoto)))) {
       return res.status(400).json({ message: "Invalid photo. Use JPG, PNG or WebP under 150 KB." });
     }
-    const user = await User.findOneAndUpdate({ _id: req.params.id, role: "advisor" }, { profilePhoto }, { new: true }).select("-password -refreshToken");
+    const user = await User.findOneAndUpdate({ _id: req.params.id, role: "advisor" }, { profilePhoto }, { new: true }).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
     if (!user) return res.status(404).json({ message: "Advisor not found" });
     await createAuditLog({ req, action: "UPDATE", module: "USER_MANAGEMENT", description: `Updated profile photo for advisor ${user.email}`, targetUserId: user._id });
     res.json(user);
@@ -245,7 +248,7 @@ router.put("/:id/status", auth(["admin"]), async (req, res) => {
       req.params.id,
       { status },
       { new: true }
-    ).select("-password -refreshToken");
+    ).select("-password -refreshToken -otp -otpExpires -otpAttempts -otpLockedUntil");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });

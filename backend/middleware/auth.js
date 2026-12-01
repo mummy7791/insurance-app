@@ -1,7 +1,8 @@
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
 const auth = (roles = []) => {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     try {
       const authHeader = req.headers.authorization;
 
@@ -17,9 +18,19 @@ const auth = (roles = []) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       if (!decoded?.id || !decoded?.role) return res.status(401).json({ message: "Invalid token payload" });
 
-      req.user = decoded;
+      let user;
+      try {
+        user = await User.findById(decoded.id).select("role status email permissions").lean();
+      } catch (error) {
+        if (error?.name === "CastError") return res.status(401).json({ message: "Invalid token payload" });
+        return res.status(503).json({ message: "Authentication service unavailable" });
+      }
+      if (!user || (user.status && user.status !== "active") || user.role !== decoded.role) {
+        return res.status(401).json({ message: "Account or session is no longer valid" });
+      }
+      req.user = { ...decoded, role: user.role, email: user.email, permissions: user.permissions || [] };
 
-      if (roles.length > 0 && !roles.includes(decoded.role)) {
+      if (roles.length > 0 && !roles.includes(user.role)) {
         return res.status(403).json({ message: "Access denied" });
       }
 
